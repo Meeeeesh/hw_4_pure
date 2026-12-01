@@ -161,22 +161,13 @@ def createQRCodeUpload(request):
 
     lecture = None
     if text:
-        lecture = Lecture.objects.filter(qr_code_data=text).first()
+        lecture = Lecture.objects.filter(qr_data=text).first()
 
-    if image:
-        image.seek(0)
-    
-    QRCodeUpload.objects.create(
-        student=request.user,
-        image=image,
-        lecture=lecture,
-        decoded_data=text or "",
-        is_valid=lecture is not None,
-    )
+    QRCodeUpload.objects.create(student=request.user, image=image, lecture=lecture)
 
     if lecture:
-        return HttpResponse("Upload saved")
-    return HttpResponse("No lecture matches this QR code", status=400)
+        return JsonResponse({"status": "ok"}, status=200)
+    return JsonResponse({"error": "Invalid QR code"}, status=400)
 
 
 def dumpUploads(request):
