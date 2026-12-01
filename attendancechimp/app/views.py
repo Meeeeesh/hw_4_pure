@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-from .models import StudentProfile, InstructorProfile, getUploadsForCourse
+from .models import StudentProfile, InstructorProfile, getUploadsForCourse, random_qr_data, decodeQR
 from django.core.exceptions import ValidationError
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -140,7 +140,10 @@ def createLecture(request):
     course = Course.objects.filter(name=request.POST.get("choice")).first()
     if course is None:
         return HttpResponse("Course not found", status=400)
-    Lecture.objects.create(course=course)
+    qrdata = request.POST.get("qrdata") or random_qr_data()
+    if Lecture.objects.filter(qr_data=qrdata).exists():
+        return HttpResponse("That qrdata is already in use", status=400)
+    Lecture.objects.create(course=course, qr_data=qrdata)
     return HttpResponse("Lecture created")
 
 
@@ -153,9 +156,27 @@ def createQRCodeUpload(request):
     if request.method != "POST":
         return HttpResponse("POST required", status=405)
 
-    QRCodeUpload.objects.create(student=request.user,
-                                image=request.FILES.get("imageUpload"))
-    return HttpResponse("Upload saved")
+    image = request.FILES.get("imageUpload")
+    text = decodeQR(image)
+
+    lecture = None
+    if text:
+        lecture = Lecture.objects.filter(qr_code_data=text).first()
+
+    if image:
+        image.seek(0)
+    
+    QRCodeUpload.objects.create(
+        student=request.user,
+        image=image,
+        lecture=lecture,
+        decoded_data=text or "",
+        is_valid=lecture is not None,
+    )
+
+    if lecture:
+        return HttpResponse("Upload saved")
+    return HttpResponse("No lecture matches this QR code", status=400)
 
 
 def dumpUploads(request):

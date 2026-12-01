@@ -83,7 +83,7 @@ class Migration(migrations.Migration):
                 (
                     "qr_code_data",
                     models.CharField(
-                        default=app.models._random_qr_data, max_length=256, unique=True
+                        default=app.models.random_qr_data, max_length=256, unique=True
                     ),
                 ),
                 (

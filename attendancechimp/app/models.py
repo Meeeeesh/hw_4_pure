@@ -23,6 +23,7 @@ import string
 import random
 from datetime import datetime
 from django.utils import timezone
+from PIL import Image
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ class Enrollment(models.Model):
 # Lecture
 # ---------------------------------------------------------------------------
 
-def _random_qr_data(length=16):
+def random_qr_data(length=16):
     return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
 
 
@@ -101,8 +102,8 @@ class Lecture(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE,
                                related_name='lectures')
     date = models.DateTimeField(auto_now_add=True)
-    qr_code_data = models.CharField(max_length=256, unique=True,
-                                    default=_random_qr_data)
+    qr_data = models.CharField(max_length=256, unique=True,
+                                    default= random_qr_data)
 
     def __str__(self):
         return f"{self.course.name} – {self.date}"
@@ -168,3 +169,15 @@ def getUploadsForCourse(course):
         if weekday <= 4 and course_obj.meets_on_day(weekday) and start <= local.time() <= end:
             valid.append(upload)
     return valid
+
+def decodeQR(image):
+    """Return the text in an image's QR code.
+    """
+    try:
+        from pyzbar.pyzbar import decode
+        codes = decode(Image.open(image))
+    except Exception:
+        return None
+    if codes:
+        return codes[0].data.decode("utf-8")
+    return None
